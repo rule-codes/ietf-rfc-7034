@@ -1,0 +1,13 @@
+# .github/metadata.yaml
+description: "Swift implementation of RFC 7034: HTTP Header Field X-Frame-Options."
+topics:
+  - standards
+  - rfc
+  - rfc-7034
+  - http
+  - security
+  - clickjacking
+homepage: "https://rule.codes"
+readme:
+  family: E
+layer: standards
