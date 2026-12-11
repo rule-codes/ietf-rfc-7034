@@ -1,12 +1,4 @@
 extension IETF.RFC.`7034`.Frame.Options {
-    /// Reads a header field value.
-    ///
-    /// Spaces and tabs around the value are ignored, and so is the case of `DENY`,
-    /// `SAMEORIGIN` and `ALLOW-FROM`. For `ALLOW-FROM`, one or more spaces or tabs must come
-    /// before the origin, which must be one serialized origin: a scheme, `://`, a host, and
-    /// optionally `:` and a port. The origin is kept as written.
-    ///
-    /// - Throws: ``Error`` when the value is empty, unknown, or has a missing or invalid origin.
     public init(parsing value: some StringProtocol) throws(Error) {
         let bytes = Array(value.utf8)
         var start = 0
@@ -64,10 +56,6 @@ extension IETF.RFC.`7034`.Frame.Options {
         (0x30...0x39).contains(byte)
     }
 
-    /// `scheme "://" host [ ":" port ]`, as RFC 6454, section 6.2, serializes an origin.
-    ///
-    /// The scheme follows RFC 3986, section 3.1. The host is any non-empty run of visible
-    /// ASCII without `/`, `?`, `#` or `@`; an IPv6 literal is bracketed. The port is digits.
     private static func isSerializedOrigin(_ bytes: ArraySlice<UInt8>) -> Bool {
         var index = bytes.startIndex
         let end = bytes.endIndex

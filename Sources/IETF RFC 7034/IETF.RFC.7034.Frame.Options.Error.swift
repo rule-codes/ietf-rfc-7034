@@ -1,16 +1,11 @@
 extension IETF.RFC.`7034`.Frame.Options {
-    /// Why a header field value is not an `X-Frame-Options` value.
-    public enum Error: Swift::Error, Sendable, Equatable {
-        /// The value is empty, or holds only spaces and tabs.
+    @frozen public enum Error: Swift::Error, Sendable, Equatable {
         case empty
 
-        /// The value is not `DENY`, `SAMEORIGIN` or `ALLOW-FROM`, in any case.
         case unknown(String)
 
-        /// The value is `ALLOW-FROM` with no origin after it.
         case missingOrigin
 
-        /// The text after `ALLOW-FROM` is not one serialized origin.
         case invalidOrigin(String)
     }
 }
