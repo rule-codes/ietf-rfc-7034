@@ -116,3 +116,12 @@ extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.`Edge Case` {
         }
     }
 }
+
+extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.`Edge Case` {
+    @Test
+    func `An unknown value is refused with the value trimmed of spaces and tabs`() {
+        #expect(throws: Options.Error.unknown("ALLOWALL")) {
+            try Options(parsing: " \tALLOWALL\t ")
+        }
+    }
+}
