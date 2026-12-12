@@ -1,6 +1,7 @@
 extension IETF.RFC.`7034`.Frame.Options {
     public init(parsing value: some StringProtocol) throws(Error) {
-        let bytes = Array(value.utf8)
+        let text = String(value)
+        let bytes = text.utf8.span
         var start = 0
         var end = bytes.count
         while start < end, Self.isWhitespace(bytes[start]) { start += 1 }
@@ -9,7 +10,7 @@ extension IETF.RFC.`7034`.Frame.Options {
 
         var tokenEnd = start
         while tokenEnd < end, !Self.isWhitespace(bytes[tokenEnd]) { tokenEnd += 1 }
-        let token = bytes[start..<tokenEnd]
+        let token = bytes.extracting(start..<tokenEnd)
 
         if Self.equalsIgnoringCase(token, "DENY"), tokenEnd == end {
             self = .deny
@@ -23,13 +24,13 @@ extension IETF.RFC.`7034`.Frame.Options {
             var originStart = tokenEnd
             while originStart < end, Self.isWhitespace(bytes[originStart]) { originStart += 1 }
             guard originStart < end else { throw .missingOrigin }
-            let origin = bytes[originStart..<end]
-            let text = String(decoding: origin, as: UTF8.self)
-            guard Self.isSerializedOrigin(origin) else { throw .invalidOrigin(text) }
-            self = .allowFrom(origin: text)
+            let origin = bytes.extracting(originStart..<end)
+            let originText = Self.string(text, originStart..<end)
+            guard Self.isSerializedOrigin(origin) else { throw .invalidOrigin(originText) }
+            self = .allowFrom(origin: originText)
             return
         }
-        throw .unknown(String(decoding: bytes[start..<end], as: UTF8.self))
+        throw .unknown(Self.string(text, start..<end))
     }
 }
 
@@ -42,10 +43,21 @@ extension IETF.RFC.`7034`.Frame.Options {
         (0x41...0x5A).contains(byte) ? byte | 0x20 : byte
     }
 
-    private static func equalsIgnoringCase(_ bytes: ArraySlice<UInt8>, _ keyword: String) -> Bool {
-        let expected = Array(keyword.utf8)
+    private static func equalsIgnoringCase(_ bytes: Span<UInt8>, _ keyword: String) -> Bool {
+        let expected = keyword.utf8.span
         guard bytes.count == expected.count else { return false }
-        return zip(bytes, expected).allSatisfy { lowercased($0) == lowercased($1) }
+        var index = 0
+        while index < bytes.count {
+            guard lowercased(bytes[index]) == lowercased(expected[index]) else { return false }
+            index += 1
+        }
+        return true
+    }
+
+    private static func string(_ text: String, _ range: Range<Int>) -> String {
+        let start = text.utf8.index(text.utf8.startIndex, offsetBy: range.lowerBound)
+        let end = text.utf8.index(start, offsetBy: range.count)
+        return String(Substring(text.utf8[start..<end]))
     }
 
     private static func isAlpha(_ byte: UInt8) -> Bool {
@@ -56,9 +68,9 @@ extension IETF.RFC.`7034`.Frame.Options {
         (0x30...0x39).contains(byte)
     }
 
-    private static func isSerializedOrigin(_ bytes: ArraySlice<UInt8>) -> Bool {
-        var index = bytes.startIndex
-        let end = bytes.endIndex
+    private static func isSerializedOrigin(_ bytes: Span<UInt8>) -> Bool {
+        var index = 0
+        let end = bytes.count
 
         guard index < end, isAlpha(bytes[index]) else { return false }
         index += 1
@@ -68,8 +80,7 @@ extension IETF.RFC.`7034`.Frame.Options {
         {
             index += 1
         }
-        let separator: [UInt8] = [0x3A, 0x2F, 0x2F]
-        guard end - index > separator.count, Array(bytes[index..<(index + 3)]) == separator else {
+        guard end - index > 3, bytes[index] == 0x3A, bytes[index + 1] == 0x2F, bytes[index + 2] == 0x2F else {
             return false
         }
         index += 3
