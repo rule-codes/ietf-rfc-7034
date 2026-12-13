@@ -21,15 +21,15 @@ extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.Unit {
 
     @Test
     func `Values serialize as the RFC writes them`() {
-        #expect(Options.deny.value == "DENY")
+        #expect(Options.forbidden.value == "DENY")
         #expect(Options.sameOrigin.value == "SAMEORIGIN")
         let allowFrom = Options.allowFrom(origin: "https://example.com")
         #expect(allowFrom.value == "ALLOW-FROM https://example.com")
-        #expect(Options.deny.description == "DENY")
+        #expect(Options.forbidden.description == "DENY")
     }
 
     @Test(arguments: [
-        Options.deny,
+        Options.forbidden,
         .sameOrigin,
         .allowFrom(origin: "https://example.com"),
         .allowFrom(origin: "http://example.com:8080"),
@@ -41,7 +41,7 @@ extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.Unit {
 
     @Test(arguments: ["deny", "Deny", "dEnY", "DENY"])
     func `DENY ignores case`(text: String) throws {
-        #expect(try Options(parsing: text) == .deny)
+        #expect(try Options(parsing: text) == .forbidden)
     }
 
     @Test(arguments: ["sameorigin", "SameOrigin", "SAMEORIGIN", "sAmEoRiGiN"])
@@ -66,7 +66,7 @@ extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.Unit {
 extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.`Edge Case` {
     @Test
     func `Surrounding spaces and tabs are ignored`() throws {
-        #expect(try Options(parsing: "  DENY\t") == .deny)
+        #expect(try Options(parsing: "  DENY\t") == .forbidden)
         let parsed = try Options(parsing: "\tALLOW-FROM \t https://example.com  ")
         #expect(parsed == .allowFrom(origin: "https://example.com"))
     }

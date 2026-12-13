@@ -1,6 +1,6 @@
 extension IETF.RFC.`7034`.Frame {
     @frozen public enum Options: Hashable, Sendable {
-        case deny
+        case forbidden
 
         case sameOrigin
 
@@ -13,7 +13,7 @@ extension IETF.RFC.`7034`.Frame.Options {
 
     public var value: String {
         switch self {
-        case .deny:
+        case .forbidden:
             return "DENY"
 
         case .sameOrigin:

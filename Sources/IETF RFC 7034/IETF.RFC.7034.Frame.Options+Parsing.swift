@@ -13,7 +13,7 @@ extension IETF.RFC.`7034`.Frame.Options {
         let token = bytes.extracting(start..<tokenEnd)
 
         if Self.equalsIgnoringCase(token, "DENY"), tokenEnd == end {
-            self = .deny
+            self = .forbidden
             return
         }
         if Self.equalsIgnoringCase(token, "SAMEORIGIN"), tokenEnd == end {
