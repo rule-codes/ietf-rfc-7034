@@ -91,6 +91,13 @@ extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.`Edge Case` {
         }
     }
 
+    @Test
+    func `ALLOW-FROM needs a space or tab before its origin`() {
+        #expect(throws: Options.Error.unknown("ALLOW-FROMhttps://example.com")) {
+            try Options(parsing: "ALLOW-FROMhttps://example.com")
+        }
+    }
+
     @Test(arguments: ["ALLOW-FROM", "allow-from   "])
     func `ALLOW-FROM without origin is refused`(text: String) {
         #expect(throws: Options.Error.missingOrigin) {
