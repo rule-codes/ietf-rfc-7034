@@ -1,5 +1,5 @@
 extension IETF.RFC.`7034`.Frame.Options {
-    @frozen public enum Error: Swift::Error, Sendable, Equatable {
+    @frozen public enum Error: Swift::Error, Equatable {
         case empty
 
         case unknown(String)
@@ -27,3 +27,5 @@ extension IETF.RFC.`7034`.Frame.Options.Error: CustomStringConvertible {
         }
     }
 }
+
+extension IETF.RFC.`7034`.Frame.Options.Error: Swift.Hashable {}

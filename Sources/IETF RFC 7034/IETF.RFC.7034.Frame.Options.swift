@@ -1,5 +1,5 @@
 extension IETF.RFC.`7034`.Frame {
-    @frozen public enum Options: Hashable, Sendable {
+    @frozen public enum Options: Hashable {
         case forbidden
 
         case sameOrigin
