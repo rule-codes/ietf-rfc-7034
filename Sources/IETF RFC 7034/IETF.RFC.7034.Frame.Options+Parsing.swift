@@ -1,40 +1,54 @@
 extension IETF.RFC.`7034`.Frame.Options {
     public init(parsing value: some StringProtocol) throws(Error) {
         let text = String(value)
-        let bytes = text.utf8.span
-        var start = 0
-        var end = bytes.count
-        while start < end, Self.isWhitespace(bytes[start]) { start += 1 }
-        while end > start, Self.isWhitespace(bytes[end - 1]) { end -= 1 }
-        guard start < end else { throw .empty }
+        let bytes = Self.trimmed(text.utf8.span)
+        guard !bytes.isEmpty else { throw .empty }
 
-        var tokenEnd = start
-        while tokenEnd < end, !Self.isWhitespace(bytes[tokenEnd]) { tokenEnd += 1 }
-        let token = bytes.extracting(start..<tokenEnd)
+        let keyword = Self.prefix(of: bytes) { !Self.isWhitespace($0) }
+        let rest = Self.drop(from: bytes) { !Self.isWhitespace($0) }
+        let origin = Self.drop(from: rest, while: Self.isWhitespace)
 
-        if Self.equalsIgnoringCase(token, "DENY"), tokenEnd == end {
+        if Self.equalsIgnoringCase(keyword, "DENY"), origin.isEmpty {
             self = .forbidden
             return
         }
-        if Self.equalsIgnoringCase(token, "SAMEORIGIN"), tokenEnd == end {
+        if Self.equalsIgnoringCase(keyword, "SAMEORIGIN"), origin.isEmpty {
             self = .sameOrigin
             return
         }
-        if Self.equalsIgnoringCase(token, "ALLOW-FROM") {
-            var originStart = tokenEnd
-            while originStart < end, Self.isWhitespace(bytes[originStart]) { originStart += 1 }
-            guard originStart < end else { throw .missingOrigin }
-            let origin = bytes.extracting(originStart..<end)
-            let originText = Self.string(text, originStart..<end)
-            guard Self.isSerializedOrigin(origin) else { throw .invalidOrigin(originText) }
-            self = .allowFrom(origin: originText)
+        let trimmed = text.utf8.drop(while: Self.isWhitespace).prefix(bytes.count)
+        if Self.equalsIgnoringCase(keyword, "ALLOW-FROM") {
+            guard !origin.isEmpty else { throw .missingOrigin }
+            let written = String(Substring(trimmed.suffix(origin.count)))
+            guard Self.isSerializedOrigin(origin) else { throw .invalidOrigin(written) }
+            self = .allowFrom(origin: written)
             return
         }
-        throw .unknown(Self.string(text, start..<end))
+        throw .unknown(String(Substring(trimmed)))
     }
 }
 
 extension IETF.RFC.`7034`.Frame.Options {
+    @_lifetime(copy bytes)
+    private static func prefix(of bytes: Span<UInt8>, while matches: (UInt8) -> Bool) -> Span<UInt8> {
+        for index in bytes.indices where !matches(bytes[index]) { return bytes.extracting(0..<index) }
+        return bytes
+    }
+
+    @_lifetime(copy bytes)
+    private static func drop(from bytes: Span<UInt8>, while matches: (UInt8) -> Bool) -> Span<UInt8> {
+        for index in bytes.indices where !matches(bytes[index]) { return bytes.extracting(index..<bytes.count) }
+        return Span()
+    }
+
+    @_lifetime(copy bytes)
+    private static func trimmed(_ bytes: Span<UInt8>) -> Span<UInt8> {
+        let text = drop(from: bytes, while: isWhitespace)
+        var trimmed = Span<UInt8>()
+        for index in text.indices where !isWhitespace(text[index]) { trimmed = text.extracting(0...index) }
+        return trimmed
+    }
+
     private static func isWhitespace(_ byte: UInt8) -> Bool {
         byte == 0x20 || byte == 0x09
     }
@@ -46,18 +60,10 @@ extension IETF.RFC.`7034`.Frame.Options {
     private static func equalsIgnoringCase(_ bytes: Span<UInt8>, _ keyword: String) -> Bool {
         let expected = keyword.utf8.span
         guard bytes.count == expected.count else { return false }
-        var index = 0
-        while index < bytes.count {
+        for index in bytes.indices {
             guard lowercased(bytes[index]) == lowercased(expected[index]) else { return false }
-            index += 1
         }
         return true
-    }
-
-    private static func string(_ text: String, _ range: Range<Int>) -> String {
-        let start = text.utf8.index(text.utf8.startIndex, offsetBy: range.lowerBound)
-        let end = text.utf8.index(start, offsetBy: range.count)
-        return String(Substring(text.utf8[start..<end]))
     }
 
     private static func isAlpha(_ byte: UInt8) -> Bool {
@@ -68,46 +74,40 @@ extension IETF.RFC.`7034`.Frame.Options {
         (0x30...0x39).contains(byte)
     }
 
-    private static func isSerializedOrigin(_ bytes: Span<UInt8>) -> Bool {
-        var index = 0
-        let end = bytes.count
-
-        guard index < end, isAlpha(bytes[index]) else { return false }
-        index += 1
-        while index < end,
-            isAlpha(bytes[index]) || isDigit(bytes[index]) || bytes[index] == 0x2B
-                || bytes[index] == 0x2D || bytes[index] == 0x2E
-        {
-            index += 1
+    private static func isScheme(_ byte: UInt8) -> Bool {
+        switch byte {
+        case 0x2B, 0x2D, 0x2E: true
+        default: isAlpha(byte) || isDigit(byte)
         }
-        guard end - index > 3, bytes[index] == 0x3A, bytes[index + 1] == 0x2F, bytes[index + 2] == 0x2F else {
+    }
+
+    private static func isHost(_ byte: UInt8) -> Bool {
+        switch byte {
+        case 0x23, 0x2F, 0x3A, 0x3F, 0x40, 0x5B, 0x5D: false
+        default: (0x21...0x7E).contains(byte)
+        }
+    }
+
+    private static func isSerializedOrigin(_ bytes: Span<UInt8>) -> Bool {
+        guard !bytes.isEmpty, isAlpha(bytes[0]) else { return false }
+        let hierarchy = drop(from: bytes, while: isScheme)
+        guard hierarchy.count > 3, hierarchy[0] == 0x3A, hierarchy[1] == 0x2F, hierarchy[2] == 0x2F else {
             return false
         }
-        index += 3
 
-        let hostStart = index
-        if bytes[index] == 0x5B {
-            while index < end, bytes[index] != 0x5D { index += 1 }
-            guard index < end else { return false }
-            index += 1
+        let authority = hierarchy.extracting(droppingFirst: 3)
+        guard hierarchy[3] == 0x5B else {
+            return isHost(hierarchy[3]) && isHostAndPort(authority)
         }
-        while index < end, bytes[index] != 0x3A {
-            let byte = bytes[index]
-            guard byte > 0x20, byte < 0x7F, byte != 0x2F, byte != 0x3F, byte != 0x23, byte != 0x40,
-                byte != 0x5B, byte != 0x5D
-            else { return false }
-            index += 1
-        }
-        guard index > hostStart else { return false }
+        let bracket = drop(from: authority) { $0 != 0x5D }
+        guard !bracket.isEmpty else { return false }
+        return isHostAndPort(bracket.extracting(1..<bracket.count))
+    }
 
-        if index < end {
-            index += 1
-            guard index < end else { return false }
-            while index < end {
-                guard isDigit(bytes[index]) else { return false }
-                index += 1
-            }
-        }
-        return true
+    private static func isHostAndPort(_ bytes: Span<UInt8>) -> Bool {
+        let port = drop(from: bytes, while: isHost)
+        guard !port.isEmpty else { return true }
+        return port[0] == 0x3A && port.count > 1
+            && drop(from: port.extracting(droppingFirst: 1), while: isDigit).isEmpty
     }
 }

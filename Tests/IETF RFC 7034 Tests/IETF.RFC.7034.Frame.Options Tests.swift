@@ -116,6 +116,19 @@ extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.`Edge Case` {
         "https://user@example.com",
         "1http://example.com",
         "https://[::1",
+        "https",
+        "https:/example.com",
+        "https://a b",
+        "https://:80",
+        "https://exam\u{7F}ple.com",
+        "https://b\u{FC}cher.example",
+        "https://example.com?query",
+        "https://example.com#fragment",
+        "https://a[b",
+        "https://a]b",
+        "https://[::1]/",
+        "https://[::1]:",
+        "ht_tp://example.com",
     ])
     func `ALLOW-FROM with an invalid origin is refused`(origin: String) {
         #expect(throws: Options.Error.invalidOrigin(origin)) {
@@ -125,6 +138,17 @@ extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.`Edge Case` {
 }
 
 extension `IETF.RFC.7034.Frame.Options Tests`.`X-Frame-Options`.`Edge Case` {
+    @Test(arguments: [
+        "a://b",
+        "web+app-v1.2://example.com",
+        "https://[::1]",
+        "https://example.com:0",
+        "https://!~",
+    ])
+    func `ALLOW-FROM keeps each form of a serialized origin`(origin: String) throws {
+        #expect(try Options(parsing: "ALLOW-FROM " + origin) == .allowFrom(origin: origin))
+    }
+
     @Test
     func `An unknown value is refused with the value trimmed of spaces and tabs`() {
         #expect(throws: Options.Error.unknown("ALLOWALL")) {
