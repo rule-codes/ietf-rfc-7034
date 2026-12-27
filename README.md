@@ -1,5 +1,7 @@
 # ietf-rfc-7034
 
+An independent implementation of IETF RFC 7034. Not affiliated with, endorsed by or certified by the IETF.
+
 Use this package when you send or read the X-Frame-Options HTTP header field, which tells a browser whether a page may be shown in a frame.
 
 Class: standard.
